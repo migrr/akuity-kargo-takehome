@@ -7,45 +7,38 @@ This was my first time using Kargo, and my first time with Argo CD in a few year
 ## Setup and design
 
 ```mermaid
-flowchart LR
-    release["🚀 New image tag<br/>ghcr.io/migrr/guestbook"]
+flowchart TB
+    A["🚀 New image tag<br/>ghcr.io/migrr/guestbook"]
 
-    subgraph akuity["☁️ Akuity Platform"]
-        subgraph kargo["Kargo: takehome-kargo"]
-            wh["📦 Warehouse<br/>guestbook"]
-            sdev["dev"]
-            sstg["staging"]
-            sprod["prod"]
-        end
-        argo["🐙 Argo CD control plane<br/>my-argocd-instance"]
+    subgraph AK["☁️ Akuity Platform"]
+        direction LR
+        K["Kargo<br/>Warehouse → dev → staging → prod"]
+        ACD["🐙 Argo CD control plane"]
     end
 
-    subgraph gh["🗂️ GitHub: akuity-kargo-takehome"]
-        main["main<br/>app/base + app/env"]
-        bdev["env/dev"]
-        bstg["env/staging"]
-        bprod["env/prod"]
+    subgraph GH["🗂️ GitHub repo"]
+        direction LR
+        M["main<br/>app source"]
+        B["env/dev, env/staging<br/>one commit per promotion"]
+        P["env/prod<br/>merged pull request only"]
     end
 
-    subgraph k3d["🖥️ k3d cluster in a Codespace"]
-        agent["Akuity agent<br/>dials out only"]
-        ctrl["Argo CD controller<br/>+ repo server"]
-        ndev["guestbook-simple-dev"]
-        nstg["guestbook-simple-staging"]
-        nprod["guestbook-simple-prod"]
+    subgraph CL["🖥️ k3d cluster in a Codespace"]
+        direction LR
+        AG["Akuity agent<br/>dials out only"]
+        CTRL["Argo CD controller<br/>+ repo server"]
+        NS["guestbook in dev,<br/>staging and prod"]
     end
 
-    release -->|"checked every 5 min"| wh
-    wh --> sdev --> sstg
-    sstg -->|"approved pull request"| sprod
-    main -->|"cloned and rendered"| sdev
-    sdev -->|"plain YAML commit"| bdev
-    sstg -->|"plain YAML commit"| bstg
-    sprod -->|"plain YAML via merged PR"| bprod
-    sdev & sstg & sprod -->|"argocd-update"| argo
-    agent -->|"outbound connection"| argo
-    bdev & bstg & bprod --> ctrl
-    ctrl --> ndev & nstg & nprod
+    A -->|"checked every 5 min"| K
+    M -->|"cloned and rendered"| K
+    K -->|"plain YAML commit"| B
+    K -->|"pull request"| P
+    K -->|"argocd-update"| ACD
+    AG -->|"outbound connection"| ACD
+    B --> CTRL
+    P --> CTRL
+    CTRL --> NS
 ```
 
 | Piece | Where it runs | Version |
