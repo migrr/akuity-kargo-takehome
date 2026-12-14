@@ -2,8 +2,6 @@
 
 Built from Akuity's [Kargo Quickstart template](https://github.com/akuity/kargo-quickstart-template) for the Sales Engineer take-home. I followed the [tutorial](https://docs.akuity.io/tutorials/kargo-quickstart/) on the Akuity Platform and made one change: production only moves through a merged pull request.
 
-This was my first time using Kargo, and my first time with Argo CD in a few years.
-
 ## Setup and design
 
 ```mermaid
