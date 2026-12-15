@@ -69,7 +69,7 @@ In `kargo/stages.yaml` these are the steps `git-push`, `git-open-pr`, `git-wait-
 ## Key decisions and trade-offs
 
 - **Argo CD before the Kargo agent.** The template's Stages already end with `argocd-update`, so Argo CD had to exist before the first promotion. This also meant one Kargo agent instead of the tutorial's two. Trade-off: a different order from the tutorial page.
-- **Argo CD v3.6.4-ak.113 instead of v2.10.9.** The template pinned 2.10.9, older than the versions the platform offers today. I used the platform default. Trade-off: not the combination the tutorial was tested on. Agent health and four promotions show it works.
+- **Argo CD v3.6.4-ak.113 instead of v2.10.9.** The template pinned 2.10.9, older than the versions the platform offers today. I used the platform default. Trade-off: not the combination the tutorial was tested on. Agent health, promotions through all three stages and one rollback show it works.
 - **Public image, no image credentials in Kargo.** The tutorial makes the image public anyway so k3d can pull it. Trade-off: a bank keeps images private, which needs image credentials in Kargo and a pull secret in the cluster.
 - **Git credentials scoped to the `kargo-simple` project, not shared.** Other projects never see the token. Trade-off: one credential per project.
 - **Argo CD admin password changed after setup.** The default password sits in `akuity/argocd-secret.yaml` in this public repo, and the instance has a public address. Trade-off: rerunning the setup script resets it.
@@ -87,11 +87,22 @@ In `kargo/stages.yaml` these are the steps `git-push`, `git-open-pr`, `git-wait-
 - **Old Argo CD version in the template.** Found by reading `akuity/argocd.yaml` before running anything.
 - **Setup script timeout.** The script waits 2.5 minutes for the instance to be healthy, mine took longer. A rerun worked and didn't create a duplicate, so the script is safe to run twice.
 - **Leftover branches.** Each prod promotion leaves a `kargo/promotion/...` branch after the merge. I turned on GitHub's automatic branch deletion.
+- **Cluster asleep.** I promoted to staging while my Codespace was stopped. Kargo still rendered and pushed to Git, since Kargo runs at Akuity, and the Argo CD sync timed out after 5 minutes, since the controller runs in my cluster. I rolled staging back by promoting the older Freight.
 - **Smaller ones.** After a Codespace restart, the Codespace's own GitHub token replaced my `docker login` and image pushes failed with 403. The `kargo login` token expired after about two days.
 
 ## How I used AI
 
 I used Claude as a study partner: to check config against docs.akuity.io and docs.kargo.io, to explain errors, and to explain parts of Kargo and Argo CD I hadn't used before. I ran every step, reviewed every change before applying it, and the pull request gate for prod came from how banks run change approvals.
+
+## Bonus topics: how I'd approach them
+
+- **Rendered manifests.** Already in the template: Kargo renders plain YAML into one branch per stage, and Argo CD deploys exactly what's in Git.
+- **ApplicationSet.** `akuity/apps.yaml` creates one app per stage per cluster. A second cluster would add three apps by itself, but the app names would collide, so I'd add the cluster name to the name template.
+- **Monorepo or portfolio.** One folder per app with a base and one overlay per stage, one Warehouse per app, and an ApplicationSet with a Git directory generator creating an app per folder.
+- **Add-ons vs business apps.** Add-ons like ingress or monitoring belong to the platform team, run on every cluster and usually come as vendor Helm charts, so I'd roll them out cluster by cluster, a test cluster first. Business apps move by image version through dev, staging and prod, like this guestbook.
+- **SSO with Dex.** Not built: it needs an OAuth app secret in a public lab, and a bank would connect its own identity provider instead of GitHub. The audit log made the case for it: every promotion here reads "admin", the shared account. With SSO, each one carries a named person.
+- **Audit Logs.** Each promotion leaves four entries: created, Argo CD sync started, succeeded, Freight verified. The prod promotion took 2 minutes 40 seconds between created and succeeded, the time Kargo waited for my merge. Who merged lives in GitHub.
+- **AI Agents.** I turned on Insights and the AI Agents extension. They also need Insights collection on a cluster in the connected Argo CD instance, a second switch on the Argo CD side. The Promotion Advisor then rated my staging promotion of v0.0.2 as low risk, with a summary of the changes. A bank would ask which model reads that data, and Akuity lets customers bring their own model provider.
 
 ## With more time
 
